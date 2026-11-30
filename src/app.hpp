@@ -26,9 +26,65 @@ struct Contact {
     std::string name;
     std::string phone;
     std::string email;
+    std::string category;
 };
 /// Holds the application data in memory.
 /// Everything is lost when the container restarts. Add your theme's structures here.
+
+inline bool IsValidName(const std::string& name) {
+    return !name.empty() && name.size() <= 50;
+}
+
+inline bool IsValidEmail(const std::string& email) {
+    auto at = email.find('@');
+
+    if (at == std::string::npos || at == 0) {
+        return false;
+    }
+
+    if (email.find('@', at + 1) != std::string::npos) {
+        return false;
+    }
+
+    return email.find('.', at + 1) != std::string::npos;
+}
+
+inline bool IsValidPhone(const std::string& phone) {
+    std::string digits = phone;
+
+    if (!digits.empty() && digits[0] == '+') {
+        digits.erase(0, 1);
+    }
+
+    if (digits.size() != 10) {
+        return false;
+    }
+
+    for (char c : digits) {
+        if (c < '0' || c > '9') {
+            return false;
+        }
+    }
+
+    return true;
+}
+inline bool IsValidCategory(const std::string& category) {
+    return category == "family" ||
+           category == "friends" ||
+           category == "work" ||
+           category == "other";
+}
+
+inline std::string NormalizeEmail(std::string email) {
+    for (char& c : email) {
+        if (c >= 'A' && c <= 'Z') {
+            c = c - 'A' + 'a';
+        }
+    }
+
+    return email;
+}
+
 
 class Store {
 public:
@@ -48,15 +104,22 @@ public:
         return next_id_++;
     }
 
-    Contact AddContact(const std::string& name,
-                       const std::string& phone,
-                       const std::string& email) {
-        std::lock_guard<std::mutex> guard(mutex_);
+Contact AddContact(const std::string& name,
+                   const std::string& phone,
+                   const std::string& email,
+                   const std::string& category = "other") {
+    std::lock_guard<std::mutex> guard(mutex_);
 
-        Contact contact{next_id_++, name, phone, email};
-        contacts_.push_back(contact);
-        return contact;
+    for (const auto& existing : contacts_) {
+        if (NormalizeEmail(existing.email) == NormalizeEmail(email)) {
+            return Contact{0, "", "", "", ""};
+        }
     }
+
+    Contact contact{next_id_++, name, phone, email, category};
+    contacts_.push_back(contact);
+    return contact;
+}
 
     std::vector<Contact> GetContacts() {
         std::lock_guard<std::mutex> guard(mutex_);
@@ -238,6 +301,13 @@ inline std::string HomePage() {
         <input id="name" placeholder="Nume complet" required>
         <input id="phone" type="tel" placeholder="Telefon" required>
         <input id="email" type="email" placeholder="Email" required>
+        <select id="category" required>
+    <option value="">Alege categoria</option>
+    <option value="family">Familie</option>
+    <option value="friends">Prieteni</option>
+    <option value="work">Serviciu</option>
+    <option value="other">Altele</option>
+</select>
         <button type="submit">Adaugă</button>
     </form>
 
@@ -260,6 +330,7 @@ inline std::string HomePage() {
                     <th>Nume</th>
                     <th>Telefon</th>
                     <th>Email</th>
+                    <th>Categorie</th>
                     <th>Acțiuni</th>
                 </tr>
             </thead>
@@ -306,10 +377,11 @@ async function loadContacts() {
             const row = table.insertRow();
 
             for (const value of [
-                contact.id,
-                contact.name,
-                contact.phone,
-                contact.email
+              contact.id,
+contact.name,
+contact.phone,
+contact.email,
+contact.category
             ]) {
                 row.insertCell().textContent = value;
             }
@@ -332,11 +404,12 @@ document.getElementById("contactForm")
     .addEventListener("submit", async function(event) {
         event.preventDefault();
 
-        const contact = {
-            name: document.getElementById("name").value.trim(),
-            phone: document.getElementById("phone").value.trim(),
-            email: document.getElementById("email").value.trim()
-        };
+       const contact = {
+    name: document.getElementById("name").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    email: document.getElementById("email").value.trim(),
+    category: document.getElementById("category").value
+};
 
         try {
             const response = await fetch("/contacts", {
@@ -352,9 +425,11 @@ document.getElementById("contactForm")
                 message.textContent = "Contact adăugat cu succes!";
                 document.getElementById("search").value = "";
                 loadContacts();
-            } else {
-                message.textContent = "Date invalide!";
-            }
+            } else if (response.status === 409) {
+    message.textContent = "Această adresă de email există deja!";
+} else {
+    message.textContent = "Date invalide! Verifică informațiile introduse.";
+}
         } catch (error) {
             message.textContent = "Eroare de conexiune.";
         }

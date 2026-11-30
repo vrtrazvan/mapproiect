@@ -34,49 +34,65 @@ int main() {
 
 
 // Adaugare contact
-server.Post("/contacts", [&](const httplib::Request& request,
-                             httplib::Response& response) {
-    auto body = nlohmann::json::parse(request.body, nullptr, false);
+    server.Post("/contacts", [&](const httplib::Request& request,
+                                 httplib::Response& response) {
+        auto body = nlohmann::json::parse(request.body, nullptr, false);
 
-    if (!body.is_object() ||
-        !body.contains("name") ||
-        !body.contains("phone") ||
-        !body.contains("email") ||
-        !body["name"].is_string() ||
-        !body["phone"].is_string() ||
-        !body["email"].is_string()) {
+        if (!body.is_object() ||
+            !body.contains("name") ||
+            !body.contains("phone") ||
+            !body.contains("email") ||
+            !body.contains("category") ||
+            !body["name"].is_string() ||
+            !body["phone"].is_string() ||
+            !body["email"].is_string() ||
+            !body["category"].is_string()) {
 
-        response.status = 400;
-        response.set_content(
-            ErrorBody("invalid_input", "Name, phone and email are required").dump(),
-            "application/json");
-        return;
-    }
+            response.status = 400;
+            response.set_content(
+                ErrorBody("validation", "All four fields are required").dump(),
+                "application/json");
+            return;
+        }
 
-    std::string name = body["name"];
-    std::string phone = body["phone"];
-    std::string email = body["email"];
+        std::string name = body["name"];
+        std::string phone = body["phone"];
+        std::string email = body["email"];
+        std::string category = body["category"];
 
-    if (name.empty() || phone.empty() || email.empty()) {
-        response.status = 400;
-        response.set_content(
-            ErrorBody("invalid_input", "Fields cannot be empty").dump(),
-            "application/json");
-        return;
-    }
+        if (!IsValidName(name) ||
+            !IsValidPhone(phone) ||
+            !IsValidEmail(email) ||
+            !IsValidCategory(category)) {
 
-    Contact contact = store.AddContact(name, phone, email);
+            response.status = 400;
+            response.set_content(
+                ErrorBody("validation", "Invalid contact data").dump(),
+                "application/json");
+            return;
+        }
 
-    nlohmann::json result = {
-        {"id", contact.id},
-        {"name", contact.name},
-        {"phone", contact.phone},
-        {"email", contact.email}
-    };
+        Contact contact = store.AddContact(name, phone, email, category);
 
-    response.status = 201;
-    response.set_content(result.dump(), "application/json");
-});
+        if (contact.id == 0) {
+            response.status = 409;
+            response.set_content(
+                ErrorBody("conflict", "Email already exists").dump(),
+                "application/json");
+            return;
+        }
+
+        nlohmann::json result = {
+            {"id", contact.id},
+            {"name", contact.name},
+            {"phone", contact.phone},
+            {"email", contact.email},
+            {"category", contact.category}
+        };
+
+        response.status = 201;
+        response.set_content(result.dump(), "application/json");
+    });
 
 // Listare si cautare contacte
 server.Get("/contacts", [&](const httplib::Request& request,
@@ -93,10 +109,11 @@ server.Get("/contacts", [&](const httplib::Request& request,
 
     for (const auto& contact : contacts) {
         result.push_back({
-            {"id", contact.id},
-            {"name", contact.name},
-            {"phone", contact.phone},
-            {"email", contact.email}
+           {"id", contact.id},
+{"name", contact.name},
+{"phone", contact.phone},
+{"email", contact.email},
+{"category", contact.category}
         });
     }
 
