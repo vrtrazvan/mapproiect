@@ -1,6 +1,8 @@
+
 # Agenda de contacte
 
-Proiect individual la disciplina Metode avansate de programare, anul universitar 2026-2027.
+Proiect individual la disciplina Metode avansate de programare,
+anul universitar 2026-2027.
 
 ## Autor
 
@@ -11,44 +13,146 @@ Proiect individual la disciplina Metode avansate de programare, anul universitar
 
 ## Descriere
 
-Aplicatia este un serviciu web care gestioneaza o agenda de contacte. Permite adaugarea, listarea, cautarea si stergerea contactelor prin cereri HTTP, iar datele sunt pastrate in memorie. Serviciul ruleaza intr-un container Docker si este publicat automat in GitHub Container Registry.
+Aplicatia este un serviciu web REST pentru gestionarea unei agende
+de contacte, realizat in C++20.
+
+Aplicatia dispune de o interfata web prin care utilizatorul poate
+adauga, lista, cauta si sterge contacte.
+
+Datele sunt stocate in memorie si se pierd la repornirea serverului.
+
+## Functionalitati
+
+- Adaugarea contactelor cu nume, telefon si email.
+- Generarea automata a unui ID unic pentru fiecare contact.
+- Afisarea listei de contacte.
+- Cautarea dupa nume, telefon sau email.
+- Stergerea contactelor dupa ID.
+- Resetarea agendei.
+- Validarea campurilor obligatorii.
+- Interfata web interactiva.
+- Tratarea erorilor HTTP.
+- Teste automate.
 
 ## Tehnologii
 
-C++20 cu cpp-httplib si nlohmann/json
+- C++20
+- cpp-httplib
+- nlohmann/json
+- HTML, CSS si JavaScript
+- CMake
+- doctest
+- Docker
+- GitHub Actions
 
-## Rulare
+## Rulare cu Docker
 
+```bash
+docker build -t map-project .
+docker run --rm -p 127.0.0.1:8080:8080 map-project
 ```
-docker build -t map-proiect .
-docker run -d -p 8080:8080 map-proiect
+
+Aplicatia poate fi accesata in browser la:
+
+http://localhost:8080/
+
+## Compilare locala
+
+Sunt necesare un compilator compatibil cu C++20,
+CMake, Ninja si Git.
+
+```bash
+cmake -S . -B build -G Ninja -DBUILD_TESTS=ON
+cmake --build build
 ```
 
-Aplicatia asculta pe portul 8080. Verificati:
+Pentru CMake 4.x, daca apar probleme de compatibilitate
+cu doctest, se poate utiliza:
 
-```
-curl http://localhost:8080/health
-curl http://localhost:8080/version
+```bash
+cmake -S . -B build -G Ninja -DBUILD_TESTS=ON "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 ```
 
-## Testare
+Pornire pe Windows:
 
+```powershell
+.\build\server.exe
 ```
-cmake -B build -DBUILD_TESTS=ON
-cmake --build build -j
-./build/tests
+
+Pornire pe Linux:
+
+```bash
+./build/server
 ```
 
 ## Rutele implementate
 
 | Ruta | Metoda | Descriere |
 |---|---|---|
+| `/` | GET | Interfata web a aplicatiei |
 | `/health` | GET | Starea serviciului |
-| `/version` | GET | Versiunea si commit-ul din care a fost construita imaginea |
-| `/` | GET | Pagina de prezentare |
-| `/reset` | POST | Goleste datele din memorie |
-| `/contacts` | POST | Adauga un contact (in curs de implementare) |
+| `/version` | GET | Informatii despre versiune |
+| `/contacts` | GET | Listarea contactelor |
+| `/contacts` | POST | Adaugarea unui contact |
+| `/contacts?q=Ion` | GET | Cautarea contactelor |
+| `/contacts/{id}` | DELETE | Stergerea unui contact |
+| `/reset` | POST | Resetarea agendei |
+
+## Exemplu de contact
+
+```json
+{
+    "name": "Ion Popescu",
+    "phone": "0712345678",
+    "email": "ion@example.com"
+}
+```
+
+## Testare
+
+Testele automate se executa folosind:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+Proiectul contine 12 cazuri de testare automata.
+
+Sunt verificate functionalitatile de baza ale serverului,
+adaugarea contactelor, unicitatea ID-urilor, cautarea,
+stergerea si resetarea agendei.
+
+Toate testele automate au trecut cu succes in mediul local.
+
+Interfata web a fost testata manual pentru adaugarea,
+afisarea, cautarea si stergerea contactelor.
+
+## Structura proiectului
+
+- `src/app.hpp` - logica aplicatiei si interfata web.
+- `src/main.cpp` - serverul si rutele HTTP.
+- `tests/test_app.cpp` - testele automate.
+- `docs/` - documentatia proiectului.
+- `CMakeLists.txt` - configurarea compilarii.
+- `Dockerfile` - configurarea imaginii Docker.
+- `map.json` - informatiile proiectului.
+- `.github/workflows/` - automatizarea procesului de build.
 
 ## Decizii de implementare
 
-Deocamdata au fost pastrate deciziile din scheletul cursului: datele sunt stocate in memorie, in clasa `Store`, protejata cu mutex, iar logica pura se afla in `app.hpp`, separata de rutele HTTP din `main.cpp`, ca sa poata fi testata fara a porni serverul. Deciziile specifice temei vor fi adaugate pe masura ce sunt implementate rutele.
+Contactele sunt reprezentate prin structura Contact si sunt
+stocate intr-un vector in cadrul clasei Store.
+
+Accesul la date este protejat prin mutex.
+
+Logica aplicatiei este separata de rutele HTTP, permitand
+testarea acesteia fara pornirea serverului.
+
+Comunicarea dintre interfata web si server se realizeaza
+prin cereri HTTP si date in format JSON.
+
+Cautarea utilizeaza potrivirea partiala a textului si
+diferentiaza literele mari de cele mici.
+
+Stocarea in memorie respecta arhitectura initiala a
+proiectului.

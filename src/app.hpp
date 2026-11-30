@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <mutex>
 #include <string>
+#include <vector>
+#include <algorithm>
 
 #include <nlohmann/json.hpp>
 
@@ -19,13 +21,20 @@ inline std::string Env(const char* key, const std::string& fallback) {
     const char* value = std::getenv(key);
     return (value == nullptr || *value == '\0') ? fallback : std::string(value);
 }
-
+struct Contact {
+    int id;
+    std::string name;
+    std::string phone;
+    std::string email;
+};
 /// Holds the application data in memory.
 /// Everything is lost when the container restarts. Add your theme's structures here.
+
 class Store {
 public:
     void Reset() {
         std::lock_guard<std::mutex> guard(mutex_);
+        contacts_.clear();
         next_id_ = 1;
     }
 
@@ -39,11 +48,61 @@ public:
         return next_id_++;
     }
 
+    Contact AddContact(const std::string& name,
+                       const std::string& phone,
+                       const std::string& email) {
+        std::lock_guard<std::mutex> guard(mutex_);
+
+        Contact contact{next_id_++, name, phone, email};
+        contacts_.push_back(contact);
+        return contact;
+    }
+
+    std::vector<Contact> GetContacts() {
+        std::lock_guard<std::mutex> guard(mutex_);
+        return contacts_;
+    }
+
+    std::vector<Contact> SearchContacts(const std::string& query) {
+        std::lock_guard<std::mutex> guard(mutex_);
+
+        std::vector<Contact> results;
+
+        for (const auto& contact : contacts_) {
+            if (contact.name.find(query) != std::string::npos ||
+                contact.phone.find(query) != std::string::npos ||
+                contact.email.find(query) != std::string::npos) {
+                results.push_back(contact);
+            }
+        }
+
+        return results;
+    }
+
+    bool DeleteContact(int id) {
+        std::lock_guard<std::mutex> guard(mutex_);
+
+        auto it = std::find_if(
+            contacts_.begin(), contacts_.end(),
+            [id](const Contact& contact) {
+                return contact.id == id;
+            }
+        );
+
+        if (it == contacts_.end()) {
+            return false;
+        }
+
+        contacts_.erase(it);
+        return true;
+    }
+
 private:
     std::mutex mutex_;
     int next_id_ = 1;
-    // example: std::map<int, Contact> contacts_;
+    std::vector<Contact> contacts_;
 };
+
 
 /// Seconds since the process started.
 inline long UptimeSeconds(std::chrono::steady_clock::time_point started_at) {
@@ -68,15 +127,275 @@ inline nlohmann::json ErrorBody(const std::string& code, const std::string& mess
     return {{"error", code}, {"message", message}};
 }
 
+
 inline std::string HomePage() {
-    return std::string(R"(<!DOCTYPE html>
-<html lang="ro"><head><meta charset="utf-8"><title>)") + kAppName + R"(</title></head>
+    return std::string(R"HTML(
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda de contacte - map-project</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f0f4f8;
+        margin: 0;
+        padding: 30px;
+        color: #243247;
+    }
+
+    .container {
+        max-width: 1000px;
+        margin: auto;
+    }
+
+    header {
+        background: #2457a7;
+        color: white;
+        padding: 25px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+    }
+
+    .card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 8px #00000012;
+    }
+
+    input {
+        padding: 10px;
+        margin: 5px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        font-size: 15px;
+    }
+
+    button {
+        background: #2457a7;
+        color: white;
+        border: none;
+        padding: 11px 18px;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+
+    button:hover {
+        opacity: 0.85;
+    }
+
+    .delete {
+        background: #d64545;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    th, td {
+        padding: 12px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+    }
+
+    th {
+        background: #e8eff8;
+    }
+
+    footer {
+        text-align: center;
+        color: #667085;
+        font-size: 14px;
+    }
+
+    #message {
+        min-height: 20px;
+    }
+
+    .table-wrapper {
+        overflow-x: auto;
+    }
+</style>
+</head>
 <body>
-<h1>)" + kAppName + R"(</h1>
-<p>Autor: Vîrtic Răzvan-Cosmin-Cristian, grupa 2.2</p>
-<p>Tema: 1 - Agenda de contacte</p>
-<p>Versiune: )" + kAppVersion + ", commit " + Env("APP_COMMIT", "dev") + R"(</p>
-</body></html>)";
+
+<div class="container">
+
+<header>
+    <h1>Agenda de contacte</h1>
+    <p>Proiect MAP - Tema 1</p>
+    <p>Autor: Vîrtic Răzvan-Cosmin-Cristian, grupa 2.2</p>
+</header>
+
+<div class="card">
+    <h2>Adaugă un contact</h2>
+
+    <form id="contactForm">
+        <input id="name" placeholder="Nume complet" required>
+        <input id="phone" type="tel" placeholder="Telefon" required>
+        <input id="email" type="email" placeholder="Email" required>
+        <button type="submit">Adaugă</button>
+    </form>
+
+    <p id="message" role="status"></p>
+</div>
+
+<div class="card">
+    <h2>Lista de contacte</h2>
+
+    <input id="search" placeholder="Caută un contact..."
+           oninput="loadContacts()">
+
+    <p id="count"></p>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nume</th>
+                    <th>Telefon</th>
+                    <th>Email</th>
+                    <th>Acțiuni</th>
+                </tr>
+            </thead>
+            <tbody id="contacts"></tbody>
+        </table>
+    </div>
+</div>
+
+<footer>
+    <p>Metode avansate de programare</p>
+    <p id="version"></p>
+</footer>
+
+</div>
+
+<script>
+const message = document.getElementById("message");
+let searchRequest = 0;
+
+async function loadContacts() {
+    const requestId = ++searchRequest;
+    const query = document.getElementById("search").value;
+
+    try {
+        const response = await fetch(
+            "/contacts?q=" + encodeURIComponent(query)
+        );
+
+        if (!response.ok) {
+            throw new Error("Lista nu a putut fi încărcată.");
+        }
+
+        const contacts = await response.json();
+
+        if (requestId !== searchRequest) return;
+
+        const table = document.getElementById("contacts");
+        table.replaceChildren();
+
+        document.getElementById("count").textContent =
+            "Contacte afișate: " + contacts.length;
+
+        for (const contact of contacts) {
+            const row = table.insertRow();
+
+            for (const value of [
+                contact.id,
+                contact.name,
+                contact.phone,
+                contact.email
+            ]) {
+                row.insertCell().textContent = value;
+            }
+
+            const button = document.createElement("button");
+            button.textContent = "Șterge";
+            button.className = "delete";
+            button.onclick = () => deleteContact(contact.id);
+
+            row.insertCell().appendChild(button);
+        }
+    } catch (error) {
+        if (requestId === searchRequest) {
+            message.textContent = error.message;
+        }
+    }
 }
+
+document.getElementById("contactForm")
+    .addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const contact = {
+            name: document.getElementById("name").value.trim(),
+            phone: document.getElementById("phone").value.trim(),
+            email: document.getElementById("email").value.trim()
+        };
+
+        try {
+            const response = await fetch("/contacts", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(contact)
+            });
+
+            if (response.ok) {
+                this.reset();
+                message.textContent = "Contact adăugat cu succes!";
+                document.getElementById("search").value = "";
+                loadContacts();
+            } else {
+                message.textContent = "Date invalide!";
+            }
+        } catch (error) {
+            message.textContent = "Eroare de conexiune.";
+        }
+    });
+
+async function deleteContact(id) {
+    if (!confirm("Sigur dorești să ștergi contactul?")) {
+        return;
+    }
+
+    try {
+        const response = await fetch("/contacts/" + id, {
+            method: "DELETE"
+        });
+
+        if (response.ok) {
+            message.textContent = "Contact șters cu succes!";
+            loadContacts();
+        } else {
+            message.textContent = "Eroare la ștergere!";
+        }
+    } catch (error) {
+        message.textContent = "Eroare de conexiune.";
+    }
+}
+
+fetch("/version")
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById("version").textContent =
+            "Versiune: " + data.version + ", commit " + data.commit;
+    })
+    .catch(() => {});
+
+loadContacts();
+</script>
+
+</body>
+</html>
+)HTML");
+}
+
 
 }  // namespace map_project

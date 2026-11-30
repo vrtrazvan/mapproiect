@@ -62,3 +62,63 @@ TEST_CASE("reset returns to one") {
 TEST_CASE("home page mentions the application name") {
     CHECK(HomePage().find(kAppName) != std::string::npos);
 }
+
+TEST_CASE("Adding contacts assigns unique IDs") {
+    Store store;
+
+    auto first = store.AddContact(
+        "Ion Popescu", "0712345678", "ion@example.com");
+
+    auto second = store.AddContact(
+        "Maria Ionescu", "0723456789", "maria@example.com");
+
+    CHECK(first.id == 1);
+    CHECK(second.id == 2);
+    CHECK(first.name == "Ion Popescu");
+    CHECK(first.phone == "0712345678");
+    CHECK(first.email == "ion@example.com");
+    CHECK(store.GetContacts().size() == 2);
+}
+
+TEST_CASE("Searching contacts") {
+    Store store;
+
+    store.AddContact(
+        "Ion Popescu", "0712345678", "ion@example.com");
+
+    store.AddContact(
+        "Maria Ionescu", "0723456789", "maria@example.com");
+
+    CHECK(store.SearchContacts("Popescu").size() == 1);
+    CHECK(store.SearchContacts("0723").size() == 1);
+    CHECK(store.SearchContacts("maria@example.com").size() == 1);
+    CHECK(store.SearchContacts("Andrei").empty());
+    CHECK(store.SearchContacts("").size() == 2);
+}
+
+TEST_CASE("Deleting contacts") {
+    Store store;
+
+    auto contact = store.AddContact(
+        "Ion Popescu", "0712345678", "ion@example.com");
+
+    CHECK(store.DeleteContact(contact.id));
+    CHECK(store.GetContacts().empty());
+    CHECK_FALSE(store.DeleteContact(contact.id));
+}
+
+TEST_CASE("Reset clears contacts and resets IDs") {
+    Store store;
+
+    store.AddContact(
+        "Ion Popescu", "0712345678", "ion@example.com");
+
+    store.Reset();
+
+    CHECK(store.GetContacts().empty());
+
+    auto contact = store.AddContact(
+        "Maria Ionescu", "0723456789", "maria@example.com");
+
+    CHECK(contact.id == 1);
+}
