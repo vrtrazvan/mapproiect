@@ -121,10 +121,21 @@ Contact AddContact(const std::string& name,
     return contact;
 }
 
-    std::vector<Contact> GetContacts() {
-        std::lock_guard<std::mutex> guard(mutex_);
-        return contacts_;
-    }
+   std::vector<Contact> GetContacts() {
+    std::lock_guard<std::mutex> guard(mutex_);
+
+    auto results = contacts_;
+
+    std::sort(results.begin(), results.end(),
+        [](const Contact& a, const Contact& b) {
+            if (a.name == b.name) {
+                return a.id < b.id;
+            }
+            return a.name < b.name;
+        });
+
+    return results;
+}
 
     std::vector<Contact> SearchContacts(const std::string& query) {
         std::lock_guard<std::mutex> guard(mutex_);
@@ -138,6 +149,13 @@ Contact AddContact(const std::string& name,
                 results.push_back(contact);
             }
         }
+std::sort(results.begin(), results.end(),
+    [](const Contact& a, const Contact& b) {
+        if (a.name == b.name) {
+            return a.id < b.id;
+        }
+        return a.name < b.name;
+    });
 
         return results;
     }

@@ -176,3 +176,37 @@ TEST_CASE("Duplicate emails are rejected") {
     CHECK(store.GetContacts().size() == 1);
     CHECK(store.NextId() == 2);
 }
+
+TEST_CASE("Contacts are sorted by name and ID") {
+    Store store;
+
+    store.AddContact(
+        "Maria", "0712345678",
+        "maria@example.com", "family");
+
+    store.AddContact(
+        "Ana", "0723456789",
+        "ana@example.com", "friends");
+
+    store.AddContact(
+        "Ana", "0734567890",
+        "ana2@example.com", "work");
+
+    auto contacts = store.GetContacts();
+
+    REQUIRE(contacts.size() == 3);
+
+    CHECK(contacts[0].name == "Ana");
+    CHECK(contacts[0].id == 2);
+    CHECK(contacts[1].name == "Ana");
+    CHECK(contacts[1].id == 3);
+    CHECK(contacts[2].name == "Maria");
+    CHECK(contacts[2].id == 1);
+
+    auto results = store.SearchContacts("a");
+
+    REQUIRE(results.size() == 3);
+    CHECK(results[0].id == 2);
+    CHECK(results[1].id == 3);
+    CHECK(results[2].id == 1);
+}
