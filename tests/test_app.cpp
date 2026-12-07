@@ -90,8 +90,8 @@ TEST_CASE("Searching contacts") {
         "Maria Ionescu", "0723456789", "maria@example.com");
 
     CHECK(store.SearchContacts("Popescu").size() == 1);
-    CHECK(store.SearchContacts("0723").size() == 1);
-    CHECK(store.SearchContacts("maria@example.com").size() == 1);
+    CHECK(store.SearchContacts("0723").empty());
+CHECK(store.SearchContacts("maria@example.com").empty());
     CHECK(store.SearchContacts("Andrei").empty());
     CHECK(store.SearchContacts("").size() == 2);
 }
@@ -209,4 +209,32 @@ TEST_CASE("Contacts are sorted by name and ID") {
     CHECK(results[0].id == 2);
     CHECK(results[1].id == 3);
     CHECK(results[2].id == 1);
+}
+
+TEST_CASE("Search and category filters work together") {
+    Store store;
+
+    store.AddContact(
+        "Ana Popescu", "0712345678",
+        "ana@example.com", "work");
+
+    store.AddContact(
+        "Ana Ionescu", "0723456789",
+        "ana2@example.com", "family");
+
+    store.AddContact(
+        "Ion Popescu", "0734567890",
+        "ion@example.com", "work");
+
+    CHECK(store.SearchContacts("ANA").size() == 2);
+    CHECK(store.SearchContacts("", "work").size() == 2);
+
+    auto results = store.SearchContacts("ana", "work");
+
+    REQUIRE(results.size() == 1);
+    CHECK(results[0].name == "Ana Popescu");
+
+    CHECK(store.SearchContacts("Maria").empty());
+    CHECK(store.SearchContacts("0712345678").empty());
+    CHECK(store.SearchContacts("ana@example.com").empty());
 }

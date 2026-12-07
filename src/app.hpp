@@ -137,28 +137,37 @@ Contact AddContact(const std::string& name,
     return results;
 }
 
-    std::vector<Contact> SearchContacts(const std::string& query) {
-        std::lock_guard<std::mutex> guard(mutex_);
+  std::vector<Contact> SearchContacts(
+    const std::string& query,
+    const std::string& category = "") {
 
-        std::vector<Contact> results;
+    std::lock_guard<std::mutex> guard(mutex_);
 
-        for (const auto& contact : contacts_) {
-            if (contact.name.find(query) != std::string::npos ||
-                contact.phone.find(query) != std::string::npos ||
-                contact.email.find(query) != std::string::npos) {
-                results.push_back(contact);
-            }
+    std::vector<Contact> results;
+
+    for (const auto& contact : contacts_) {
+        bool matchesName =
+            NormalizeEmail(contact.name).find(
+                NormalizeEmail(query)) != std::string::npos;
+
+        bool matchesCategory =
+            category.empty() || contact.category == category;
+
+        if (matchesName && matchesCategory) {
+            results.push_back(contact);
         }
-std::sort(results.begin(), results.end(),
-    [](const Contact& a, const Contact& b) {
-        if (a.name == b.name) {
-            return a.id < b.id;
-        }
-        return a.name < b.name;
-    });
-
-        return results;
     }
+
+    std::sort(results.begin(), results.end(),
+        [](const Contact& a, const Contact& b) {
+            if (a.name == b.name) {
+                return a.id < b.id;
+            }
+            return a.name < b.name;
+        });
+
+    return results;
+}
 
     bool DeleteContact(int id) {
         std::lock_guard<std::mutex> guard(mutex_);
@@ -337,7 +346,13 @@ inline std::string HomePage() {
 
     <input id="search" placeholder="Caută un contact..."
            oninput="loadContacts()">
-
+<select id="categoryFilter" onchange="loadContacts()">
+    <option value="">Toate categoriile</option>
+    <option value="family">Familie</option>
+    <option value="friends">Prieteni</option>
+    <option value="work">Serviciu</option>
+    <option value="other">Altele</option>
+</select>
     <p id="count"></p>
 
     <div class="table-wrapper">
@@ -371,11 +386,13 @@ let searchRequest = 0;
 async function loadContacts() {
     const requestId = ++searchRequest;
     const query = document.getElementById("search").value;
+const category = document.getElementById("categoryFilter").value;
 
-    try {
-        const response = await fetch(
-            "/contacts?q=" + encodeURIComponent(query)
-        );
+try {
+    const response = await fetch(
+        "/contacts?q=" + encodeURIComponent(query) +
+        "&category=" + encodeURIComponent(category)
+    );
 
         if (!response.ok) {
             throw new Error("Lista nu a putut fi încărcată.");

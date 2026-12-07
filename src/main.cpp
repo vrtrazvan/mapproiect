@@ -97,13 +97,18 @@ int main() {
 // Listare si cautare contacte
 server.Get("/contacts", [&](const httplib::Request& request,
                             httplib::Response& response) {
-    std::vector<Contact> contacts;
+    std::string query;
+std::string category;
 
-    if (request.has_param("q")) {
-        contacts = store.SearchContacts(request.get_param_value("q"));
-    } else {
-        contacts = store.GetContacts();
-    }
+if (request.has_param("q")) {
+    query = request.get_param_value("q");
+}
+
+if (request.has_param("category")) {
+    category = request.get_param_value("category");
+}
+
+auto contacts = store.SearchContacts(query, category);
 
     nlohmann::json result = nlohmann::json::array();
 
