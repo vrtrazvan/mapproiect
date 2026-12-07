@@ -122,3 +122,57 @@ TEST_CASE("Reset clears contacts and resets IDs") {
 
     CHECK(contact.id == 1);
 }
+
+TEST_CASE("Contact name validation") {
+    CHECK(IsValidName("Ion Popescu"));
+    CHECK(IsValidName("A"));
+    CHECK(IsValidName(std::string(50, 'A')));
+    CHECK_FALSE(IsValidName(""));
+    CHECK_FALSE(IsValidName(std::string(51, 'A')));
+}
+
+TEST_CASE("Contact email validation") {
+    CHECK(IsValidEmail("ion@example.com"));
+    CHECK(IsValidEmail("Ion@Example.COM"));
+    CHECK_FALSE(IsValidEmail(""));
+    CHECK_FALSE(IsValidEmail("ionexample.com"));
+    CHECK_FALSE(IsValidEmail("@example.com"));
+    CHECK_FALSE(IsValidEmail("ion@@example.com"));
+    CHECK_FALSE(IsValidEmail("ion@example"));
+}
+
+TEST_CASE("Contact phone validation") {
+    CHECK(IsValidPhone("0712345678"));
+    CHECK(IsValidPhone("+0712345678"));
+    CHECK_FALSE(IsValidPhone(""));
+    CHECK_FALSE(IsValidPhone("071234567"));
+    CHECK_FALSE(IsValidPhone("07123456789"));
+    CHECK_FALSE(IsValidPhone("071234abcd"));
+}
+
+TEST_CASE("Contact category validation") {
+    CHECK(IsValidCategory("family"));
+    CHECK(IsValidCategory("friends"));
+    CHECK(IsValidCategory("work"));
+    CHECK(IsValidCategory("other"));
+    CHECK_FALSE(IsValidCategory(""));
+    CHECK_FALSE(IsValidCategory("unknown"));
+    CHECK_FALSE(IsValidCategory("WORK"));
+}
+
+TEST_CASE("Duplicate emails are rejected") {
+    Store store;
+
+    auto first = store.AddContact(
+        "Ion Popescu", "0712345678",
+        "ion@example.com", "friends");
+
+    auto duplicate = store.AddContact(
+        "Maria Ionescu", "0723456789",
+        "ION@EXAMPLE.COM", "family");
+
+    CHECK(first.id == 1);
+    CHECK(duplicate.id == 0);
+    CHECK(store.GetContacts().size() == 1);
+    CHECK(store.NextId() == 2);
+}
